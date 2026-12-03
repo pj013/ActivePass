@@ -48,6 +48,24 @@ Test accounts (DEV seeder): student@test.com / Student123!, organizer@test.com /
 | GET  | /api/student/dashboard | STUDENT |
 | GET  | /api/organizer/dashboard | ORGANIZER |
 | GET  | /api/admin/dashboard | ADMINISTRATOR |
+| GET  | /api/events | any logged-in user; approved events, optional `keyword`, `category`, `date` (YYYY-MM-DD), and `organizer` filters |
+| POST | /api/organizer/events | ORGANIZER; submits an event for admin approval |
+| GET  | /api/organizer/events | ORGANIZER; lists own submitted events |
+| GET  | /api/admin/events/pending | ADMINISTRATOR |
+| PUT  | /api/admin/events/{eventId}/decision | ADMINISTRATOR; body `{status: "APPROVED"}` or `{status: "REJECTED"}` |
+| DELETE | /api/admin/events/{eventId} | ADMINISTRATOR; archives an approved event and retains registration history |
+| GET  | /api/student/registrations | STUDENT |
+| POST | /api/student/events/{eventId}/registrations | STUDENT; reserves one seat |
+| DELETE | /api/student/events/{eventId}/registrations | STUDENT; cancels own registration |
+
+Events store a title, description, category, location, start/end time, capacity,
+activity credits, and an optional poster image URL. Organizer submissions remain
+pending until an administrator approves them. Registration rejects duplicate
+entries and full events. QR ticket generation and delivery are not included.
+An organizer cannot submit an event again when the title, venue, and start/end
+times match an existing pending or approved event. Rejected events can be
+resubmitted. Archived events are removed from event browsing, while their
+registrations and history are retained.
 
 ## Quick curl test
 ```

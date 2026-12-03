@@ -10,8 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Placeholder dashboard endpoints. URL rules in SecurityConfig and @PreAuthorize
- * both enforce roles (defense in depth). Replace the payloads with real data later.
+ * URL rules in SecurityConfig and @PreAuthorize both enforce roles.
  */
 public class DashboardControllers {
 
