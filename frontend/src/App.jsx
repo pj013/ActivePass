@@ -7,6 +7,8 @@ import Dashboard from "./pages/Dashboard";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import UserProfile from "./pages/UserProfile";
+import Events from "./pages/Events";
+import StudentRegistrations from "./pages/StudentRegistrations";
 
 function Home() {
   const { user, loading } = useAuth();
@@ -25,6 +27,31 @@ export default function App() {
       <Route path="/profile" element={
         <ProtectedRoute>
           <UserProfile />
+        </ProtectedRoute>
+      } />
+      <Route path="/events" element={
+        <ProtectedRoute>
+          <Events view="browse" />
+        </ProtectedRoute>
+      } />
+      <Route path="/organizer/events" element={
+        <ProtectedRoute roles={["ORGANIZER"]}>
+          <Events view="my" />
+        </ProtectedRoute>
+      } />
+      <Route path="/organizer/events/new" element={
+        <ProtectedRoute roles={["ORGANIZER"]}>
+          <Events view="create" />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/events/manage" element={
+        <ProtectedRoute roles={["ADMINISTRATOR"]}>
+          <Events view="manage" />
+        </ProtectedRoute>
+      } />
+      <Route path="/student/registrations" element={
+        <ProtectedRoute roles={["STUDENT"]}>
+          <StudentRegistrations />
         </ProtectedRoute>
       } />
 

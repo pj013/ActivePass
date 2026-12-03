@@ -1,4 +1,4 @@
-const BASE = "http://localhost:8080";
+const BASE = "";
 
 // Spring needs a fresh CSRF token for every POST/PUT/DELETE
 async function getCsrf() {
