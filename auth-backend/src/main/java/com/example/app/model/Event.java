@@ -86,4 +86,17 @@ public class Event {
     public boolean isArchived() { return archivedAt != null; }
     public void archive() { this.archivedAt = LocalDateTime.now(); }
     public void setStatus(EventStatus status) { this.status = status; }
+    public void updateDetails(String title, String description, String category, String location,
+            LocalDateTime startAt, LocalDateTime endAt, int capacity, BigDecimal activityCredits,
+            String posterUrl) {
+        this.title = title;
+        this.description = description;
+        this.category = category;
+        this.location = location;
+        this.startAt = startAt;
+        this.endAt = endAt;
+        this.capacity = capacity;
+        this.activityCredits = activityCredits;
+        this.posterUrl = posterUrl;
+    }
 }

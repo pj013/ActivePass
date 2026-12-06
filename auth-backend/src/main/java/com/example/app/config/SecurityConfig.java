@@ -64,6 +64,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/csrf",
                         "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
+                .requestMatchers("/api/calendar/google/callback").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/student/**").hasRole("STUDENT")
                 .requestMatchers("/api/organizer/**").hasRole("ORGANIZER")

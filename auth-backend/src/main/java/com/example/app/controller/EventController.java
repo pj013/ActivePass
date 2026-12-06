@@ -1,9 +1,14 @@
 package com.example.app.controller;
 
 import com.example.app.dto.EventDecisionRequest;
+import com.example.app.dto.AttendanceCheckInRequest;
+import com.example.app.dto.AttendanceCheckInResponse;
+import com.example.app.dto.OrganizerAttendanceResponse;
 import com.example.app.dto.EventRegistrationResponse;
 import com.example.app.dto.EventRequest;
 import com.example.app.dto.EventResponse;
+import com.example.app.dto.ParticipationReportRow;
+import com.example.app.dto.StudentParticipationResponse;
 import com.example.app.service.EventService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -56,6 +61,13 @@ public class EventController {
         return service.organizerEvents(auth.getName());
     }
 
+    @PutMapping("/organizer/events/{eventId}")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public EventResponse updateEvent(
+            @PathVariable Long eventId, @Valid @RequestBody EventRequest request, Authentication auth) {
+        return service.updateEvent(eventId, request, auth.getName());
+    }
+
     @GetMapping("/admin/events/pending")
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public List<EventResponse> pendingEvents() {
@@ -79,6 +91,39 @@ public class EventController {
     @PreAuthorize("hasRole('STUDENT')")
     public List<EventRegistrationResponse> studentRegistrations(Authentication auth) {
         return service.studentRegistrations(auth.getName());
+    }
+
+    @GetMapping("/student/participation")
+    @PreAuthorize("hasRole('STUDENT')")
+    public StudentParticipationResponse studentParticipation(Authentication auth) {
+        return service.studentParticipation(auth.getName());
+    }
+
+    @GetMapping("/admin/reports/participation")
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    public List<ParticipationReportRow> adminParticipation(
+            @RequestParam(required = false) String student,
+            @RequestParam(required = false) String event,
+            @RequestParam(required = false) String organizer,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'From' date must not be after 'To' date");
+        }
+        return service.adminParticipation(student, event, organizer, from, to);
+    }
+
+    @PostMapping("/organizer/events/{eventId}/attendance")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public AttendanceCheckInResponse checkIn(@PathVariable Long eventId,
+            @Valid @RequestBody AttendanceCheckInRequest request, Authentication auth) {
+        return service.checkIn(eventId, request.ticketCode(), auth.getName());
+    }
+
+    @GetMapping("/organizer/events/{eventId}/attendance")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public OrganizerAttendanceResponse organizerAttendance(@PathVariable Long eventId, Authentication auth) {
+        return service.organizerAttendance(eventId, auth.getName());
     }
 
     @PostMapping("/student/events/{eventId}/registrations")

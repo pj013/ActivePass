@@ -233,6 +233,48 @@ a:hover {
   color: var(--burgundy-dark);
 }
 
+.calendar-reminder-schedule {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.calendar-reminder-schedule h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.calendar-reminder-schedule ul {
+  display: grid;
+  margin: 0;
+  padding-left: 20px;
+  gap: 8px;
+}
+
+.calendar-reminder-schedule li span {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.calendar-reminder-schedule li.reminder-schedule-item-due > strong {
+  color: var(--burgundy);
+}
+
+.calendar-reminder-schedule .reminder-due-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff1d2;
+  color: #7a5100;
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .auth-footer {
   margin: 22px 0 0;
   color: var(--muted);
@@ -250,8 +292,24 @@ a:hover {
   min-height: 72px;
   padding: 14px max(24px, calc((100% - 1040px) / 2));
   align-items: center;
+  justify-content: space-between;
   border-bottom: 1px solid var(--border);
   background: var(--white);
+}
+
+.dashboard-home-link {
+  color: var(--burgundy);
+}
+
+.dashboard-home-link:hover {
+  color: var(--burgundy-dark);
+  text-decoration: none;
+}
+
+.dashboard-home-link:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--burgundy);
+  outline-offset: 4px;
 }
 
 .dashboard-main {
@@ -434,6 +492,13 @@ a:hover {
   align-items: center;
 }
 
+.calendar-connect-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
 .events-section {
   margin-bottom: 22px;
 }
@@ -512,6 +577,25 @@ a:hover {
 
 .event-card:not(:has(.event-poster)) {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.event-card-clickable {
+  color: inherit;
+  font-weight: 400;
+  text-decoration: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.event-card-clickable:hover {
+  border-color: var(--burgundy);
+  color: inherit;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(79, 24, 29, 0.1);
+}
+
+.event-card-clickable:focus-visible {
+  outline: 2px solid var(--burgundy);
+  outline-offset: 3px;
 }
 
 .event-poster {
@@ -648,6 +732,136 @@ a:hover {
   font-size: 13px;
 }
 
+.registration-ticket {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.registration-ticket-code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 11px;
+}
+
+.attendance-scanner h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+
+.attendance-scanner > p:not(.notice) {
+  margin: 0 0 20px;
+  color: var(--muted);
+}
+
+.attendance-event-select {
+  max-width: 520px;
+  margin-bottom: 16px;
+}
+
+.attendance-camera-select {
+  max-width: 520px;
+  margin-bottom: 16px;
+}
+
+.attendance-camera-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.attendance-camera {
+  width: min(100%, 520px);
+  margin: 18px auto;
+}
+
+.attendance-camera video {
+  border-radius: 12px;
+}
+
+.attendance-code-form {
+  display: flex;
+  max-width: 720px;
+  align-items: end;
+  gap: 12px;
+}
+
+.attendance-code-form .form-field {
+  flex: 1;
+}
+
+.report-actions,
+.report-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.report-summary {
+  display: flex;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.report-summary div {
+  display: grid;
+  min-width: 150px;
+  padding: 13px 16px;
+  gap: 5px;
+  border-radius: 10px;
+  background: var(--burgundy-soft);
+}
+
+.report-summary span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.report-summary strong {
+  color: var(--burgundy-dark);
+  font-size: 20px;
+}
+
+.report-table-wrap {
+  overflow-x: auto;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.report-table th,
+.report-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.report-table th {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.report-table td {
+  font-size: 13px;
+}
+
+.report-filter-form {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.report-filter-actions {
+  align-items: end;
+}
+
 @media (max-width: 560px) {
   .auth-page {
     padding: 20px 14px;
@@ -691,6 +905,10 @@ a:hover {
     justify-content: center;
   }
 
+  .calendar-connect-button {
+    width: 100%;
+  }
+
   .event-form,
   .event-filter-form,
   .event-facts {
@@ -699,6 +917,10 @@ a:hover {
 
   .event-form-wide {
     grid-column: auto;
+  }
+
+  .report-filter-form {
+    grid-template-columns: 1fr;
   }
 
   .event-card {
@@ -718,7 +940,56 @@ a:hover {
     flex-direction: column;
   }
 
+  .registration-ticket {
+    align-self: center;
+  }
+
+  .attendance-code-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .role-badge {
     margin-left: 58px;
+  }
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .dashboard-page {
+    background: #fff;
+  }
+
+  .dashboard-main,
+  .events-main {
+    width: 100%;
+    margin: 0;
+  }
+
+  .dashboard-heading {
+    margin-bottom: 16px;
+  }
+
+  .dashboard-card {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .report-table-wrap {
+    overflow: visible;
+  }
+
+  .report-table th,
+  .report-table td {
+    padding: 7px 5px;
+    font-size: 10px;
   }
 }
