@@ -19,9 +19,9 @@ function displayDate(value) {
   return value ? value.replace("T", " ") : "";
 }
 
-function EventCard({ event, children }) {
-  return (
-    <article className="event-card">
+function EventCard({ event, children, detailsPath }) {
+  const content = (
+    <>
       {event.posterUrl && (
         <img className="event-poster" src={event.posterUrl} alt={`${event.title} poster`} />
       )}
@@ -45,8 +45,11 @@ function EventCard({ event, children }) {
         </dl>
         {children && <div className="event-card-actions">{children}</div>}
       </div>
-    </article>
+    </>
   );
+  return detailsPath
+    ? <Link className="event-card event-card-clickable" to={detailsPath} aria-label={`View details and attendees for ${event.title}`}>{content}</Link>
+    : <article className="event-card">{content}</article>;
 }
 
 export default function Events({ view = "all" }) {
@@ -122,6 +125,10 @@ export default function Events({ view = "all" }) {
 
   const registeredIds = useMemo(
     () => new Set(registrations.map((registration) => registration.eventId)),
+    [registrations],
+  );
+  const checkedInIds = useMemo(
+    () => new Set(registrations.filter((registration) => registration.attendedAt).map((registration) => registration.eventId)),
     [registrations],
   );
   const categories = useMemo(
@@ -366,7 +373,13 @@ export default function Events({ view = "all" }) {
             </div>
             {organizerEvents.length === 0
               ? <p className="events-empty">{view === "my" ? "You do not have any approved events yet." : "You have not submitted any events yet."}</p>
-              : <div className="event-list">{organizerEvents.map((event) => <EventCard key={event.id} event={event} />)}</div>}
+              : <div className="event-list">{organizerEvents.map((event) => (
+                <EventCard
+                  key={event.id}
+                  event={event}
+                  detailsPath={view === "my" ? `/organizer/events/${event.id}/attendance` : undefined}
+                />
+              ))}</div>}
           </section>
         )}
 
@@ -387,9 +400,11 @@ export default function Events({ view = "all" }) {
                     <h3>{registration.eventTitle}</h3>
                     <p>{registration.eventLocation} · {displayDate(registration.startAt)}</p>
                   </div>
-                  <button className="secondary-button" onClick={() => cancel(registration.eventId)} disabled={busy === String(registration.eventId)}>
-                    Cancel registration
-                  </button>
+                  {registration.attendedAt
+                    ? <span className="event-status event-status-approved">Checked in</span>
+                    : <button className="secondary-button" onClick={() => cancel(registration.eventId)} disabled={busy === String(registration.eventId)}>
+                      Cancel registration
+                    </button>}
                 </article>
               ))}</div>}
           </section>
@@ -432,7 +447,9 @@ export default function Events({ view = "all" }) {
               : <div className="event-list">{events.map((event) => (
                 <EventCard key={event.id} event={event}>
                   {user.role === "STUDENT" && (registeredIds.has(event.id)
-                    ? <button className="secondary-button" onClick={() => cancel(event.id)} disabled={busy === String(event.id)}>Cancel registration</button>
+                    ? checkedInIds.has(event.id)
+                      ? <span className="event-status event-status-approved">Checked in</span>
+                      : <button className="secondary-button" onClick={() => cancel(event.id)} disabled={busy === String(event.id)}>Cancel registration</button>
                     : <button className="primary-button" onClick={() => register(event.id)} disabled={busy === String(event.id) || event.registeredCount >= event.capacity}>
                       {event.registeredCount >= event.capacity ? "Full" : "Register"}
                     </button>)}

@@ -1,98 +1,55 @@
-import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api } from "../api";
 import { useAuth } from "../auth-context";
 
-// One component reused by all three roles; apiPath decides which backend endpoint it calls
-export default function Dashboard({ title, apiPath }) {
+export default function Dashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    api(apiPath).then(setData).catch((err) => setError(err.message));
-  }, [apiPath]);
 
   const handleLogout = async () => {
     await logout();
     navigate("/login", { replace: true });
   };
 
-  const isStudent = user.role === "STUDENT";
-  const isOrganizer = user.role === "ORGANIZER";
-  const isAdministrator = user.role === "ADMINISTRATOR";
-  const menuItems = isStudent
-    ? data?.menu.filter((item) => item !== "Browse Events" && item !== "Profile" && item !== "My Registrations")
-    : isOrganizer
-      ? data?.menu.filter((item) => !["My Events", "Create Event", "Participants", "Profile"].includes(item))
-      : isAdministrator
-        ? data?.menu.filter((item) => !["Manage Users", "Approve Events", "Reports", "Profile"].includes(item))
-        : data?.menu;
-
   return (
     <div className="dashboard-page">
       <header className="dashboard-topbar">
-        <div className="brand-lockup">
+        <Link className="brand-lockup dashboard-home-link" to={user.dashboardPath} aria-label="ActivePass dashboard">
           <span className="brand-mark" aria-hidden="true">A</span>
           <span>ActivePass</span>
-        </div>
+        </Link>
+        <button className="secondary-button" onClick={handleLogout}>Logout</button>
       </header>
       <main className="dashboard-main">
         <div className="dashboard-heading">
           <div>
-            <p className="dashboard-eyebrow">YOUR WORKSPACE</p>
-            <h1>{title}</h1>
+            <p className="dashboard-eyebrow">{user?.role}</p>
+            <h1>{user.fullName}</h1>
           </div>
-          <button className="secondary-button" onClick={handleLogout}>Logout</button>
         </div>
-        <section className="dashboard-card">
-          <div className="profile-card">
-            {isStudent || isOrganizer || isAdministrator ? (
-              <div className="profile-link">
-                <span className="profile-avatar" aria-hidden="true">{user.fullName.charAt(0).toUpperCase()}</span>
-                <span className="profile-details">
-                  <strong>{user.fullName}</strong>
-                  <span>{user.email}</span>
-                </span>
-              </div>
-            ) : (
-              <Link className="profile-link" to="/profile" aria-label={`View profile for ${user.fullName}`}>
-                <span className="profile-avatar" aria-hidden="true">{user.fullName.charAt(0).toUpperCase()}</span>
-                <span className="profile-details">
-                  <strong>{user.fullName}</strong>
-                  <span>{user.email}</span>
-                </span>
-              </Link>
-            )}
-            <span className="role-badge">{user.role}</span>
-          </div>
-          {error && <p className="notice notice-error" role="alert">{error}</p>}
-          {data && (
-            <div className="dashboard-content">
-              <h2>Menu</h2>
-              <ul className="dashboard-menu">
-                {menuItems.map((item) => <li key={item}>{item}</li>)}
-                {isStudent ? (
-                  <>
-                    <li><Link to="/events">Browse Events</Link></li>
-                    <li><Link to="/student/registrations">My Registrations</Link></li>
-                  </>
-                ) : isOrganizer ? (
-                  <>
-                    <li><Link to="/organizer/events">My Events</Link></li>
-                    <li><Link to="/organizer/events/new">Create Events</Link></li>
-                    <li><Link to="/events">Open Events</Link></li>
-                  </>
-                ) : isAdministrator ? (
-                  <>
-                    <li><Link to="/events">Open Events</Link></li>
-                    <li><Link to="/admin/events/manage">Manage Events</Link></li>
-                  </>
-                ) : <li><Link to="/events">Open Events</Link></li>}
-              </ul>
-              <p className="dashboard-message">{data.message}</p>
-            </div>
+        <section className="dashboard-card dashboard-menu">
+          {user?.role === "STUDENT" && (
+            <>
+              <Link className="primary-button" to="/events">Browse events</Link>
+              <Link className="secondary-button" to="/student/registrations">My registrations</Link>
+              <Link className="secondary-button" to="/student/participation">My participation</Link>
+              <Link className="secondary-button" to="/profile">Profile</Link>
+            </>
+          )}
+          {user?.role === "ORGANIZER" && (
+            <>
+              <Link className="primary-button" to="/organizer/events/new">Create event</Link>
+              <Link className="secondary-button" to="/organizer/events">My events</Link>
+              <Link className="secondary-button" to="/organizer/attendance">Scan attendance</Link>
+              <Link className="secondary-button" to="/profile">Profile</Link>
+            </>
+          )}
+          {user?.role === "ADMINISTRATOR" && (
+            <>
+              <Link className="primary-button" to="/admin/events/manage">Approve events</Link>
+              <Link className="secondary-button" to="/admin/reports/participation">Participation reports</Link>
+              <Link className="secondary-button" to="/events">Open events</Link>
+              <Link className="secondary-button" to="/profile">Profile</Link>
+            </>
           )}
         </section>
       </main>

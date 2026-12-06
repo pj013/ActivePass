@@ -1,9 +1,14 @@
 package com.example.app.service;
 
 import com.example.app.dto.EventDecisionRequest;
+import com.example.app.dto.AttendanceCheckInResponse;
+import com.example.app.dto.EventAttendeeResponse;
+import com.example.app.dto.OrganizerAttendanceResponse;
 import com.example.app.dto.EventRegistrationResponse;
 import com.example.app.dto.EventRequest;
 import com.example.app.dto.EventResponse;
+import com.example.app.dto.ParticipationReportRow;
+import com.example.app.dto.StudentParticipationResponse;
 import com.example.app.model.Event;
 import com.example.app.model.EventRegistration;
 import com.example.app.model.EventStatus;
@@ -12,9 +17,12 @@ import com.example.app.repository.EventRegistrationRepository;
 import com.example.app.repository.EventRepository;
 import com.example.app.repository.UserRepository;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,11 +33,15 @@ public class EventService {
     private final EventRepository events;
     private final EventRegistrationRepository registrations;
     private final UserRepository users;
+    private final CalendarSyncJobService calendarJobs;
 
-    public EventService(EventRepository events, EventRegistrationRepository registrations, UserRepository users) {
+    public EventService(
+            EventRepository events, EventRegistrationRepository registrations,
+            UserRepository users, CalendarSyncJobService calendarJobs) {
         this.events = events;
         this.registrations = registrations;
         this.users = users;
+        this.calendarJobs = calendarJobs;
     }
 
     @Transactional(readOnly = true)
@@ -71,6 +83,31 @@ public class EventService {
         return response(events.save(event));
     }
 
+    @Transactional
+    public EventResponse updateEvent(Long eventId, EventRequest request, String email) {
+        if (!request.endAt().isAfter(request.startAt())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Event end must be after its start");
+        }
+        User organizer = user(email);
+        Event event = events.findByIdForUpdate(eventId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
+        if (!Objects.equals(event.getOrganizer().getId(), organizer.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not manage this event");
+        }
+        if (event.getStatus() != EventStatus.APPROVED || event.isArchived()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only approved events can be edited");
+        }
+        if (request.capacity() < registrations.countByEvent_Id(eventId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Capacity cannot be lower than the current number of registrations");
+        }
+        event.updateDetails(request.title().trim(), request.description().trim(),
+                request.category().trim(), request.location().trim(), request.startAt(), request.endAt(),
+                request.capacity(), request.activityCredits(), blankToNull(request.posterUrl()));
+        calendarJobs.enqueueEventUpdates(eventId);
+        return response(event);
+    }
+
     @Transactional(readOnly = true)
     public List<EventResponse> organizerEvents(String email) {
         User organizer = user(email);
@@ -107,6 +144,7 @@ public class EventService {
         if (event.getStatus() != EventStatus.APPROVED || event.isArchived()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only approved events can be removed");
         }
+        calendarJobs.enqueueEventCancellations(eventId);
         event.archive();
     }
 
@@ -124,15 +162,96 @@ public class EventService {
         if (registrations.countByEvent_Id(eventId) >= event.getCapacity()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This event has reached capacity");
         }
-        return EventRegistrationResponse.from(registrations.save(new EventRegistration(event, student)));
+        EventRegistration registration = registrations.save(new EventRegistration(event, student));
+        calendarJobs.enqueueCreate(registration);
+        return EventRegistrationResponse.from(registration);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<EventRegistrationResponse> studentRegistrations(String email) {
         User student = user(email);
         return registrations.findByStudent_IdOrderByRegisteredAtDesc(student.getId()).stream()
-                .map(EventRegistrationResponse::from)
+                .map(registration -> {
+                    if (registration.ensureTicketCode()) registrations.save(registration);
+                    return EventRegistrationResponse.from(registration);
+                })
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public StudentParticipationResponse studentParticipation(String email) {
+        User student = user(email);
+        List<ParticipationReportRow> records = registrations
+                .findByStudent_IdOrderByRegisteredAtDesc(student.getId()).stream()
+                .filter(registration -> registration.getAttendedAt() != null)
+                .map(ParticipationReportRow::from)
+                .toList();
+        BigDecimal totalCredits = records.stream()
+                .map(ParticipationReportRow::creditsAwarded)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new StudentParticipationResponse(records, totalCredits);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ParticipationReportRow> adminParticipation(
+            String studentQuery, String eventQuery, String organizerQuery,
+            LocalDate from, LocalDate to) {
+        String normalizedStudent = normalize(studentQuery);
+        String normalizedEvent = normalize(eventQuery);
+        String normalizedOrganizer = normalize(organizerQuery);
+        return registrations.findAllByOrderByRegisteredAtDesc().stream()
+                .filter(registration -> normalizedStudent.isEmpty()
+                        || contains(registration.getStudent().getFullName(), normalizedStudent)
+                        || contains(registration.getStudent().getEmail(), normalizedStudent))
+                .filter(registration -> normalizedEvent.isEmpty()
+                        || contains(registration.getEvent().getTitle(), normalizedEvent))
+                .filter(registration -> normalizedOrganizer.isEmpty()
+                        || contains(registration.getEvent().getOrganizer().getFullName(), normalizedOrganizer)
+                        || contains(registration.getEvent().getOrganizer().getEmail(), normalizedOrganizer))
+                .filter(registration -> from == null
+                        || !registration.getEvent().getStartAt().toLocalDate().isBefore(from))
+                .filter(registration -> to == null
+                        || !registration.getEvent().getStartAt().toLocalDate().isAfter(to))
+                .map(ParticipationReportRow::from)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public AttendanceCheckInResponse checkIn(Long eventId, String ticketCode, String email) {
+        User organizer = user(email);
+        Event event = events.findById(eventId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
+        if (!Objects.equals(event.getOrganizer().getId(), organizer.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not manage this event");
+        }
+        if (event.getStatus() != EventStatus.APPROVED || event.isArchived()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This event is not open for check-in");
+        }
+        String normalizedCode = ticketCode.trim();
+        EventRegistration registration = registrations.findByEvent_IdAndTicketCode(eventId, normalizedCode)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "This ticket is not valid for the selected event"));
+        if (registration.getAttendedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This ticket has already been checked in");
+        }
+        registration.markAttended(event.getActivityCredits());
+        return AttendanceCheckInResponse.from(registration);
+    }
+
+    @Transactional(readOnly = true)
+    public OrganizerAttendanceResponse organizerAttendance(Long eventId, String email) {
+        User organizer = user(email);
+        Event event = events.findById(eventId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
+        if (!Objects.equals(event.getOrganizer().getId(), organizer.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not manage this event");
+        }
+        List<EventAttendeeResponse> attendees = registrations
+                .findByEvent_IdOrderByRegisteredAtAsc(eventId).stream()
+                .map(EventAttendeeResponse::from)
+                .toList();
+        return new OrganizerAttendanceResponse(response(event), attendees);
     }
 
     @Transactional
@@ -141,6 +260,11 @@ public class EventService {
         EventRegistration registration = registrations.findByEvent_IdAndStudent_Id(eventId, student.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "No registration found for this event"));
+        if (registration.getAttendedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "You cannot cancel a registration after checking in");
+        }
+        calendarJobs.enqueueCancellation(registration);
         registrations.delete(registration);
     }
 

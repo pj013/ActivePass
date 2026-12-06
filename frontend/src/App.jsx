@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth-context";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -9,6 +10,11 @@ import ResetPassword from "./pages/ResetPassword";
 import UserProfile from "./pages/UserProfile";
 import Events from "./pages/Events";
 import StudentRegistrations from "./pages/StudentRegistrations";
+import OrganizerEventAttendance from "./pages/OrganizerEventAttendance";
+import StudentParticipation from "./pages/StudentParticipation";
+import AdminParticipationReport from "./pages/AdminParticipationReport";
+
+const AttendanceScanner = lazy(() => import("./pages/AttendanceScanner"));
 
 function Home() {
   const { user, loading } = useAuth();
@@ -39,9 +45,21 @@ export default function App() {
           <Events view="my" />
         </ProtectedRoute>
       } />
+      <Route path="/organizer/events/:eventId/attendance" element={
+        <ProtectedRoute roles={["ORGANIZER"]}>
+          <OrganizerEventAttendance />
+        </ProtectedRoute>
+      } />
       <Route path="/organizer/events/new" element={
         <ProtectedRoute roles={["ORGANIZER"]}>
           <Events view="create" />
+        </ProtectedRoute>
+      } />
+      <Route path="/organizer/attendance" element={
+        <ProtectedRoute roles={["ORGANIZER"]}>
+          <Suspense fallback={<p>Loading attendance scanner...</p>}>
+            <AttendanceScanner />
+          </Suspense>
         </ProtectedRoute>
       } />
       <Route path="/admin/events/manage" element={
@@ -54,20 +72,30 @@ export default function App() {
           <StudentRegistrations />
         </ProtectedRoute>
       } />
+      <Route path="/student/participation" element={
+        <ProtectedRoute roles={["STUDENT"]}>
+          <StudentParticipation />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/reports/participation" element={
+        <ProtectedRoute roles={["ADMINISTRATOR"]}>
+          <AdminParticipationReport />
+        </ProtectedRoute>
+      } />
 
       <Route path="/student/dashboard" element={
         <ProtectedRoute roles={["STUDENT"]}>
-          <Dashboard title="Student Dashboard" apiPath="/api/student/dashboard" />
+          <Dashboard />
         </ProtectedRoute>
       } />
       <Route path="/organizer/dashboard" element={
         <ProtectedRoute roles={["ORGANIZER"]}>
-          <Dashboard title="Organizer Dashboard" apiPath="/api/organizer/dashboard" />
+          <Dashboard />
         </ProtectedRoute>
       } />
       <Route path="/admin/dashboard" element={
         <ProtectedRoute roles={["ADMINISTRATOR"]}>
-          <Dashboard title="Administrator Dashboard" apiPath="/api/admin/dashboard" />
+          <Dashboard />
         </ProtectedRoute>
       } />
 
