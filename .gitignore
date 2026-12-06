@@ -1,2 +1,5 @@
 /auth-backend/target/
+.env
+.env.*
+*.pem
 /auth-backend/.env
