@@ -15,6 +15,8 @@ const emptyEvent = {
   posterUrl: "",
 };
 
+const PAGE_SIZE = 10;
+
 function displayDate(value) {
   return value ? value.replace("T", " ") : "";
 }
@@ -60,6 +62,9 @@ export default function Events({ view = "all" }) {
   const [registrations, setRegistrations] = useState([]);
   const [filters, setFilters] = useState({ keyword: "", category: "", date: "", organizer: "" });
   const [appliedFilters, setAppliedFilters] = useState("");
+  const [page, setPage] = useState(0);
+  const [pageInfo, setPageInfo] = useState({ totalElements: 0, totalPages: 0 });
+  const [knownCategories, setKnownCategories] = useState([]);
   const [form, setForm] = useState(emptyEvent);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -68,8 +73,10 @@ export default function Events({ view = "all" }) {
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams(appliedFilters);
-    return params.toString() ? `?${params}` : "";
-  }, [appliedFilters]);
+    params.set("page", String(page));
+    params.set("size", String(PAGE_SIZE));
+    return `?${params}`;
+  }, [appliedFilters, page]);
 
   const loadWorkspace = useCallback(async () => {
     const requests = [api(`/api/events${queryString}`)];
@@ -90,7 +97,14 @@ export default function Events({ view = "all" }) {
   }, [queryString, user.role, view]);
 
   const applyWorkspace = (workspace) => {
-    setEvents(workspace.events);
+    setEvents(workspace.events.content);
+    setPageInfo({
+      totalElements: workspace.events.totalElements,
+      totalPages: workspace.events.totalPages,
+    });
+    setKnownCategories((current) => [
+      ...new Set([...current, ...workspace.events.content.map((event) => event.category)]),
+    ]);
     setRegistrations(workspace.registrations);
     setMyEvents(workspace.myEvents);
   };
@@ -132,8 +146,8 @@ export default function Events({ view = "all" }) {
     [registrations],
   );
   const categories = useMemo(
-    () => [...new Set(events.map((event) => event.category))].sort(),
-    [events],
+    () => [...knownCategories].sort(),
+    [knownCategories],
   );
 
   const handleLogout = async () => {
@@ -151,6 +165,7 @@ export default function Events({ view = "all" }) {
     Object.entries(filters).forEach(([key, value]) => {
       if (value) params.set(key, value);
     });
+    setPage(0);
     setAppliedFilters(params.toString());
   };
 
@@ -418,7 +433,7 @@ export default function Events({ view = "all" }) {
               <h2>Upcoming approved events</h2>
               <p>Search by keyword, category, date, or organizer.</p>
             </div>
-            <span className="event-count">{events.length} events</span>
+            <span className="event-count">{pageInfo.totalElements} events</span>
           </div>
           <form className="event-filter-form" onSubmit={applyFilters}>
             <div className="form-field">
@@ -462,6 +477,17 @@ export default function Events({ view = "all" }) {
                   )}
                 </EventCard>
               ))}</div>}
+          {!loading && pageInfo.totalPages > 1 && (
+            <nav className="event-pager" aria-label="Event pages">
+              <button className="secondary-button" type="button" onClick={() => setPage((current) => current - 1)} disabled={page === 0}>
+                Previous
+              </button>
+              <span>Page {page + 1} of {pageInfo.totalPages}</span>
+              <button className="secondary-button" type="button" onClick={() => setPage((current) => current + 1)} disabled={page + 1 >= pageInfo.totalPages}>
+                Next
+              </button>
+            </nav>
+          )}
         </section>}
       </main>
     </div>
