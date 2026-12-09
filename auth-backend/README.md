@@ -95,6 +95,14 @@ Every API error uses the same JSON shape (see `GlobalExceptionHandler`):
 
 Validation errors add `"fields": {"title": "title must not be blank"}`. Status codes: 400 invalid input, 401 not logged in or session expired, 403 wrong role / not your record / missing CSRF token, 404 not found, 409 conflict (duplicate registration, full event, already checked in), 500 unexpected error (details are logged, never returned).
 
+## Running tests
+
+```powershell
+./mvnw test      # or: mvn test
+```
+
+Controller tests use MockMvc with the real security configuration; the event search query runs against an in-memory H2 database, so no PostgreSQL is needed for tests.
+
 ## Test accounts
 
 DEV seeder: student@test.com / Student123!, organizer@test.com / Organizer123!, admin@test.com / Admin123!
@@ -113,7 +121,7 @@ DEV seeder: student@test.com / Student123!, organizer@test.com / Organizer123!, 
 | GET  | /api/student/dashboard | STUDENT |
 | GET  | /api/organizer/dashboard | ORGANIZER |
 | GET  | /api/admin/dashboard | ADMINISTRATOR |
-| GET  | /api/events | any logged-in user; approved events, optional `keyword`, `category`, `date` (YYYY-MM-DD), and `organizer` filters |
+| GET  | /api/events | any logged-in user; approved events, optional `keyword`, `category`, `date` (YYYY-MM-DD), and `organizer` filters; paged with `page` (0-based, default 0) and `size` (1-100, default 20); returns `{content, page, size, totalElements, totalPages}` |
 | POST | /api/organizer/events | ORGANIZER; submits an event for admin approval |
 | GET  | /api/organizer/events | ORGANIZER; lists own submitted events |
 | PUT  | /api/organizer/events/{eventId} | ORGANIZER; updates details of an owned, approved event |

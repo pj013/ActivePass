@@ -7,6 +7,7 @@ import com.example.app.dto.OrganizerAttendanceResponse;
 import com.example.app.dto.EventRegistrationResponse;
 import com.example.app.dto.EventRequest;
 import com.example.app.dto.EventResponse;
+import com.example.app.dto.PageResponse;
 import com.example.app.dto.ParticipationReportRow;
 import com.example.app.dto.StudentParticipationResponse;
 import com.example.app.email.NotificationService;
@@ -18,12 +19,15 @@ import com.example.app.repository.EventRegistrationRepository;
 import com.example.app.repository.EventRepository;
 import com.example.app.repository.UserRepository;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,22 +52,22 @@ public class EventService {
         this.notifications = notifications;
     }
 
+    public static final int MAX_PAGE_SIZE = 100;
+
     @Transactional(readOnly = true)
-    public List<EventResponse> browse(String keyword, String category, LocalDate date, String organizer) {
-        String normalizedKeyword = normalize(keyword);
-        String normalizedCategory = normalize(category);
-        String normalizedOrganizer = normalize(organizer);
-        return events.findByStatusAndArchivedAtIsNullOrderByStartAtAsc(EventStatus.APPROVED).stream()
-                .filter(event -> normalizedKeyword.isEmpty()
-                        || contains(event.getTitle(), normalizedKeyword)
-                        || contains(event.getDescription(), normalizedKeyword)
-                        || contains(event.getLocation(), normalizedKeyword))
-                .filter(event -> normalizedCategory.isEmpty() || contains(event.getCategory(), normalizedCategory))
-                .filter(event -> date == null || event.getStartAt().toLocalDate().equals(date))
-                .filter(event -> normalizedOrganizer.isEmpty()
-                        || contains(event.getOrganizer().getFullName(), normalizedOrganizer))
-                .map(this::response)
-                .toList();
+    public PageResponse<EventResponse> browse(String keyword, String category, LocalDate date, String organizer,
+            int page, int size) {
+        if (page < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be 0 or greater");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Page size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        LocalDateTime dayStart = date == null ? LocalDateTime.of(1970, 1, 1, 0, 0) : date.atStartOfDay();
+        Page<Event> results = events.search(EventStatus.APPROVED, likePattern(keyword), likePattern(category),
+                likePattern(organizer), date != null, dayStart, dayStart.plusDays(1), PageRequest.of(page, size));
+        return PageResponse.from(results, this::response);
     }
 
     @Transactional
@@ -301,6 +305,13 @@ public class EventService {
 
     private static String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** "%term%" for a case-insensitive LIKE, or "" when the filter is unused. User-typed LIKE wildcards are dropped. */
+    private static String likePattern(String value) {
+        String normalized = normalize(value);
+        if (normalized.isEmpty()) return "";
+        return "%" + normalized.replace("\\", "").replace("%", "").replace("_", "") + "%";
     }
 
     private static boolean contains(String value, String query) {

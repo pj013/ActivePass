@@ -7,6 +7,7 @@ import com.example.app.dto.OrganizerAttendanceResponse;
 import com.example.app.dto.EventRegistrationResponse;
 import com.example.app.dto.EventRequest;
 import com.example.app.dto.EventResponse;
+import com.example.app.dto.PageResponse;
 import com.example.app.dto.ParticipationReportRow;
 import com.example.app.dto.StudentParticipationResponse;
 import com.example.app.service.EventService;
@@ -39,12 +40,14 @@ public class EventController {
     }
 
     @GetMapping("/events")
-    public List<EventResponse> browse(
+    public PageResponse<EventResponse> browse(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) LocalDate date,
-            @RequestParam(required = false) String organizer) {
-        return service.browse(keyword, category, date, organizer);
+            @RequestParam(required = false) String organizer,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.browse(keyword, category, date, organizer, page, size);
     }
 
     @PostMapping("/organizer/events")
