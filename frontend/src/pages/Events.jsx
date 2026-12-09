@@ -194,6 +194,7 @@ export default function Events({ view = "all" }) {
   };
 
   const cancel = async (eventId) => {
+    if (!window.confirm("Cancel your registration for this event? Your ticket will stop working.")) return;
     setBusy(String(eventId));
     setError("");
     setNotice("");
@@ -209,6 +210,7 @@ export default function Events({ view = "all" }) {
   };
 
   const decide = async (eventId, status) => {
+    if (status === "REJECTED" && !window.confirm("Reject this event? This decision cannot be changed.")) return;
     setBusy(String(eventId));
     setError("");
     setNotice("");

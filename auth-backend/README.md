@@ -85,6 +85,16 @@ BREVO_SENDER_EMAIL=<verified Brevo sender address>   # optional; defaults to MAI
 
 With Brevo, the QR code is attached as `activepass-ticket.png` instead of being shown inline.
 
+## Error responses
+
+Every API error uses the same JSON shape (see `GlobalExceptionHandler`):
+
+```json
+{"timestamp": "2026-12-09T10:15:30Z", "status": 400, "error": "Page size must be between 1 and 100", "path": "/api/events"}
+```
+
+Validation errors add `"fields": {"title": "title must not be blank"}`. Status codes: 400 invalid input, 401 not logged in or session expired, 403 wrong role / not your record / missing CSRF token, 404 not found, 409 conflict (duplicate registration, full event, already checked in), 500 unexpected error (details are logged, never returned).
+
 ## Test accounts
 
 DEV seeder: student@test.com / Student123!, organizer@test.com / Organizer123!, admin@test.com / Admin123!

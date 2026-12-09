@@ -13,6 +13,7 @@ import StudentRegistrations from "./pages/StudentRegistrations";
 import OrganizerEventAttendance from "./pages/OrganizerEventAttendance";
 import StudentParticipation from "./pages/StudentParticipation";
 import AdminParticipationReport from "./pages/AdminParticipationReport";
+import NotFound from "./pages/NotFound";
 
 const AttendanceScanner = lazy(() => import("./pages/AttendanceScanner"));
 
@@ -99,7 +100,7 @@ export default function App() {
         </ProtectedRoute>
       } />
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
