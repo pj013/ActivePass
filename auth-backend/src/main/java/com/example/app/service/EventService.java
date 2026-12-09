@@ -9,6 +9,7 @@ import com.example.app.dto.EventRequest;
 import com.example.app.dto.EventResponse;
 import com.example.app.dto.ParticipationReportRow;
 import com.example.app.dto.StudentParticipationResponse;
+import com.example.app.email.NotificationService;
 import com.example.app.model.Event;
 import com.example.app.model.EventRegistration;
 import com.example.app.model.EventStatus;
@@ -34,14 +35,17 @@ public class EventService {
     private final EventRegistrationRepository registrations;
     private final UserRepository users;
     private final CalendarSyncJobService calendarJobs;
+    private final NotificationService notifications;
 
     public EventService(
             EventRepository events, EventRegistrationRepository registrations,
-            UserRepository users, CalendarSyncJobService calendarJobs) {
+            UserRepository users, CalendarSyncJobService calendarJobs,
+            NotificationService notifications) {
         this.events = events;
         this.registrations = registrations;
         this.users = users;
         this.calendarJobs = calendarJobs;
+        this.notifications = notifications;
     }
 
     @Transactional(readOnly = true)
@@ -105,6 +109,7 @@ public class EventService {
                 request.category().trim(), request.location().trim(), request.startAt(), request.endAt(),
                 request.capacity(), request.activityCredits(), blankToNull(request.posterUrl()));
         calendarJobs.enqueueEventUpdates(eventId);
+        notifications.eventUpdated(registrations.findByEvent_IdOrderByRegisteredAtAsc(eventId));
         return response(event);
     }
 
@@ -134,6 +139,7 @@ public class EventService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This event has already been reviewed");
         }
         event.setStatus(request.status());
+        notifications.eventDecided(event);
         return response(event);
     }
 
@@ -145,6 +151,7 @@ public class EventService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only approved events can be removed");
         }
         calendarJobs.enqueueEventCancellations(eventId);
+        notifications.eventCancelled(registrations.findByEvent_IdOrderByRegisteredAtAsc(eventId));
         event.archive();
     }
 
@@ -164,7 +171,21 @@ public class EventService {
         }
         EventRegistration registration = registrations.save(new EventRegistration(event, student));
         calendarJobs.enqueueCreate(registration);
+        notifications.ticketIssued(registration);
         return EventRegistrationResponse.from(registration);
+    }
+
+    @Transactional
+    public void emailTicket(Long eventId, String email) {
+        User student = user(email);
+        EventRegistration registration = registrations.findByEvent_IdAndStudent_Id(eventId, student.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "No registration found for this event"));
+        if (registration.getAttendedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This ticket has already been checked in");
+        }
+        if (registration.ensureTicketCode()) registrations.save(registration);
+        notifications.ticketIssued(registration);
     }
 
     @Transactional
@@ -265,6 +286,7 @@ public class EventService {
                     "You cannot cancel a registration after checking in");
         }
         calendarJobs.enqueueCancellation(registration);
+        notifications.registrationCancelled(registration);
         registrations.delete(registration);
     }
 

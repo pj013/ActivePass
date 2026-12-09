@@ -16,7 +16,7 @@ receive QR tickets, and track attendance and activity credits.
 
 1. An organizer submits an event.
 2. An administrator approves or rejects it.
-3. Students register for approved events. Registration reserves a seat and creates a unique QR ticket.
+3. Students register for approved events. Registration reserves a seat, creates a unique QR ticket, and emails the ticket to the student.
 4. An organizer checks in a ticket for their event. Duplicate check-ins and invalid tickets are rejected.
 5. Students can review attendance and awarded activity credits; administrators can review participation reports.
 
@@ -31,6 +31,16 @@ their reminder windows begin. This in-app indicator updates while the page is
 open; it is not a browser push notification and does not appear while ActivePass
 is closed. Calendar connection is optional.
 
+### Email notifications
+
+ActivePass sends email through Mailjet (SMTP):
+
+- **QR tickets:** students receive their QR ticket by email when they register, and can resend it with **Email my ticket** on My Registrations. The emailed QR code works with the organizer's attendance scanner.
+- **Event notifications:** organizers are told when an event is approved or rejected; registered students are told when an event is edited or cancelled, and receive a confirmation when they cancel a registration.
+- **Password reset:** users who forget their password receive a one-time reset link that expires in 15 minutes.
+
+Emails are sent in the background after changes are saved, so an email problem never blocks a registration. Setup and troubleshooting are in the [backend README](./auth-backend/README.md#email-mailjet-smtp).
+
 ## Architecture
 
 - **Frontend:** React 19, React Router, and Vite. The development server runs on
@@ -41,8 +51,11 @@ is closed. Calendar connection is optional.
   `spring.jpa.hibernate.ddl-auto=update`.
 - **Authentication:** Server-side sessions with role-based authorization and
   CSRF protection.
-- **External services:** SMTP is optional for password recovery. Google Calendar
-  is an optional per-student OAuth integration.
+- **External services:** Mailjet (SMTP) delivers password-reset, QR ticket, and
+  notification emails; the Brevo API and Gmail SMTP are supported alternatives.
+  Google Calendar is an optional per-student OAuth integration.
+- **QR codes:** `qrcode.react` renders tickets in the browser; ZXing generates the
+  QR image attached to ticket emails.
 
 ## Project layout
 
@@ -85,21 +98,23 @@ DB_USERNAME=your-postgres-username
 DB_PASSWORD=your-postgres-password
 ```
 
-Optional email settings for password recovery:
+Email settings (Mailjet SMTP) for password reset, QR tickets, and notifications:
 
 ```env
-MAIL_HOST=smtp.gmail.com
+MAIL_HOST=in-v3.mailjet.com
 MAIL_PORT=587
-MAIL_USERNAME=your-sender@gmail.com
-MAIL_PASSWORD=your-google-app-password
-MAIL_FROM=your-sender@gmail.com
-MAIL_SMTP_AUTH=true
-MAIL_SMTP_STARTTLS=true
+MAIL_USERNAME=your-mailjet-api-key
+MAIL_PASSWORD=your-mailjet-secret-key
+MAIL_FROM=your-verified-sender@example.com
+MAIL_FROM_NAME=ActivePass
 ```
 
-For Gmail, use a Google App Password, not your normal account password. Email
-settings configure the sender; reset messages go to the email address on the
-matching ActivePass account.
+Get the API Key and Secret Key from Mailjet **API → API Key Management**, and
+verify the `MAIL_FROM` address under **Senders and Domains**. Emails go to the
+address on each ActivePass account, so the seeded `@test.com` accounts do not
+receive mail. Without email settings the app still runs, but emails are only
+logged. See the [backend README](./auth-backend/README.md#email-mailjet-smtp) for
+troubleshooting and the Gmail and Brevo alternatives.
 
 Run Maven from the `auth-backend` directory so Spring Boot loads its `.env`:
 
@@ -125,8 +140,8 @@ forwards API requests to the backend. Both servers must be running.
 
 ## Google Calendar setup
 
-Google Calendar requires additional OAuth credentials; SMTP settings or a Gmail
-App Password do not enable it.
+Google Calendar requires additional OAuth credentials; it does not use the
+`MAIL_*` email settings, and they do not enable it.
 
 1. In Google Cloud Console, select a project and enable the **Google Calendar
    API**.
@@ -191,8 +206,8 @@ production.
 
 ## Security notes
 
-- Never commit `.env` files, passwords, OAuth client secrets, database
-  credentials, or encryption keys.
+- Never commit `.env` files, passwords, Mailjet/Brevo API keys, OAuth client
+  secrets, database credentials, or encryption keys.
 - Do not expose backend secrets through frontend `VITE_` variables.
 - Use HTTPS for production and phone-camera access. See the frontend README for
   local HTTPS camera testing.

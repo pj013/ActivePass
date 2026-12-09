@@ -15,24 +15,79 @@ mvn spring-boot:run
 
 Replace the placeholders with your database connection values. Do not commit credentials or put them in frontend `VITE_` variables.
 
-Password recovery requires an SMTP server. Set `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and optionally `MAIL_FROM` and `MAIL_SMTP_AUTH` / `MAIL_SMTP_STARTTLS`. Set `FRONTEND_URL` to the public frontend origin so reset links point to the correct app. Reset tokens expire after 15 minutes, are stored only as SHA-256 hashes, and can be used once.
+## Email (Mailjet SMTP)
 
-For Gmail delivery, the SMTP sender account needs 2-Step Verification and a Google App Password; a normal Gmail sign-in password will not work. Set these variables in the same PowerShell window used to start Maven, then restart the backend:
+ActivePass sends all of its emails (password-reset links, QR tickets, and event notifications) through **Mailjet over SMTP**. Any other SMTP provider (for example Gmail) also works, and the Brevo HTTP API is supported as an alternative (see below).
 
-```powershell
-$env:MAIL_HOST = "smtp.gmail.com"
-$env:MAIL_PORT = "587"
-$env:MAIL_USERNAME = "<sender Gmail address>"
-$env:MAIL_PASSWORD = "<Google App Password>"
-$env:MAIL_FROM = "<sender Gmail address>"
-$env:MAIL_SMTP_AUTH = "true"
-$env:MAIL_SMTP_STARTTLS = "true"
-mvn spring-boot:run
+### Emails sent
+
+| When | Recipient | Contents |
+|---|---|---|
+| A user requests a password reset (`/forgot-password`) | that user | one-time reset link (expires in 15 minutes) |
+| A student registers for an event | the student | event details, QR ticket, and ticket code |
+| The student clicks **Email my ticket** on My Registrations | the student | the QR ticket again |
+| A student cancels a registration | the student | cancellation notice |
+| An administrator approves or rejects an event | the organizer | decision and event details |
+| An organizer edits an approved event | every registered student | updated event details |
+| An administrator cancels (archives) an event | every registered student | cancellation notice |
+
+Emails go to the address stored on the ActivePass account. The seeded `@test.com` accounts have no real inbox, so test with an account registered with a real email address.
+
+The QR code in the email encodes the same ticket code shown on My Registrations, so organizers can scan it with the attendance scanner. Over SMTP the QR code is shown inline in the email body.
+
+### Mailjet setup
+
+1. Create a Mailjet account. In **API → API Key Management**, copy the **API Key** and the **Secret Key** (use the copy buttons; both are 32 characters).
+2. In **Account settings → Senders and Domains → Add a domain or sender address**, add the address you will send from and click the confirmation link Mailjet emails to it. It must show as **Active**.
+3. Add the settings to `auth-backend/.env` (ignored by Git):
+
+```env
+MAIL_HOST=in-v3.mailjet.com
+MAIL_PORT=587
+MAIL_USERNAME=<Mailjet API Key>
+MAIL_PASSWORD=<Mailjet Secret Key>
+MAIL_FROM=<verified Mailjet sender address>
+MAIL_FROM_NAME=ActivePass
 ```
 
-`MAIL_USERNAME` and `MAIL_PASSWORD` authenticate the sender. The reset email is delivered to the Gmail address stored on the matching ActivePass user account. The forgot-password response intentionally does not reveal whether an account exists or whether mail delivery succeeded; inspect the backend console for SMTP errors.
+`MAIL_SMTP_AUTH` and `MAIL_SMTP_STARTTLS` default to `true`. Set `FRONTEND_URL` to the public frontend origin so links in emails point to the correct app (default `http://localhost:5173`).
 
-Test accounts (DEV seeder): student@test.com / Student123!, organizer@test.com / Organizer123!, admin@test.com / Admin123!
+4. Restart the backend. The startup log shows `Emails will be sent through SMTP server in-v3.mailjet.com`.
+
+### How sending works
+
+- **Password reset** is sent during the request. Reset tokens are stored only as SHA-256 hashes, expire after 15 minutes, and can be used once. If sending fails, the new token is discarded. The forgot-password response never reveals whether an account exists or whether delivery succeeded.
+- **Tickets and notifications** are sent in the background after the database change commits, so a mail failure never blocks or undoes a registration or event change.
+
+### Troubleshooting
+
+Check the backend console after triggering an email:
+
+| Console message | Meaning / fix |
+|---|---|
+| `Password reset email sent to ... via SMTP` / `Sent "..." to ... via SMTP` | Mailjet accepted the email. If it does not arrive, check the spam folder and the message status in Mailjet **Stats**. |
+| `Password reset requested for ..., but no active account uses that email` | No account has that email; nothing was sent. |
+| `MailAuthenticationException: Authentication failed` | Wrong Mailjet credentials: recopy the API Key (`MAIL_USERNAME`) and Secret Key (`MAIL_PASSWORD`), then restart. |
+| `No email provider configured` (at startup) | Neither `MAIL_HOST` nor `BREVO_API_KEY` is set; emails are only logged. |
+
+If Mailjet shows a message as **blocked**, the sender address is usually not verified, or a new account is still under review.
+
+### Alternative providers
+
+**Gmail SMTP:** set `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, your Gmail address as `MAIL_USERNAME` and `MAIL_FROM`, and a Google App Password (requires 2-Step Verification) as `MAIL_PASSWORD`.
+
+**Brevo API:** if `BREVO_API_KEY` is set, all emails are sent through the Brevo transactional email API instead of SMTP. Create the key in Brevo under **SMTP & API → API Keys** (it starts with `xkeysib-`), verify a sender, and set:
+
+```env
+BREVO_API_KEY=<Brevo API key>
+BREVO_SENDER_EMAIL=<verified Brevo sender address>   # optional; defaults to MAIL_FROM
+```
+
+With Brevo, the QR code is attached as `activepass-ticket.png` instead of being shown inline.
+
+## Test accounts
+
+DEV seeder: student@test.com / Student123!, organizer@test.com / Organizer123!, admin@test.com / Admin123!
 
 ## Endpoints
 | Method | Path | Access |
@@ -56,6 +111,7 @@ Test accounts (DEV seeder): student@test.com / Student123!, organizer@test.com /
 | PUT  | /api/admin/events/{eventId}/decision | ADMINISTRATOR; body `{status: "APPROVED"}` or `{status: "REJECTED"}` |
 | DELETE | /api/admin/events/{eventId} | ADMINISTRATOR; archives an approved event and retains registration history |
 | GET  | /api/student/registrations | STUDENT |
+| POST | /api/student/events/{eventId}/registrations/ticket-email | STUDENT; re-sends the QR ticket email (202 Accepted) |
 | GET  | /api/student/calendar/status | STUDENT; reports whether Calendar is configured and connected |
 | GET  | /api/student/calendar/connect | STUDENT; starts Google OAuth consent |
 | GET  | /api/calendar/google/callback | Google OAuth callback |
