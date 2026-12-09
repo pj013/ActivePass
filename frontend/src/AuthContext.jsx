@@ -1,10 +1,21 @@
 import { useEffect, useState } from "react";
 import { AuthContext } from "./auth-context";
-import { api } from "./api";
+import { api, SESSION_EXPIRED_EVENT } from "./api";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  // Any API call that gets 401 after login means the server session timed out (30 min idle).
+  useEffect(() => {
+    const onExpired = () => {
+      setSessionExpired(true);
+      setUser(null);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
 
   // Restore the session after a page refresh
   useEffect(() => {
@@ -16,6 +27,7 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const u = await api("/api/auth/login", { method: "POST", body: { email, password } });
+    setSessionExpired(false);
     setUser(u);
     return u;
   };
@@ -36,7 +48,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, updateProfile, changePassword, logout }}>
+    <AuthContext.Provider value={{ user, loading, sessionExpired, login, register, updateProfile, changePassword, logout }}>
       {children}
     </AuthContext.Provider>
   );

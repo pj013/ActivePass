@@ -1,5 +1,11 @@
 const BASE = "";
 
+export const SESSION_EXPIRED_EVENT = "activepass:session-expired";
+
+// A 401 from these endpoints means "wrong credentials" or "not logged in yet",
+// not "your session just expired".
+const AUTH_ENDPOINTS = ["/api/auth/login", "/api/auth/me", "/api/auth/csrf"];
+
 // Spring needs a fresh CSRF token for every POST/PUT/DELETE
 async function getCsrf() {
   const res = await fetch(`${BASE}/api/auth/csrf`, { credentials: "include" });
@@ -30,6 +36,9 @@ export async function api(path, { method = "GET", body } = {}) {
   try { data = await res.json(); } catch { /* empty body */ }
 
   if (!res.ok) {
+    if (res.status === 401 && !AUTH_ENDPOINTS.some((endpoint) => path.startsWith(endpoint))) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
     const err = new Error(data?.error || "Something went wrong");
     err.status = res.status;
     throw err;

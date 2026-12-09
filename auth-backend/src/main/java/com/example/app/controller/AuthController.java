@@ -124,14 +124,14 @@ public class AuthController {
      */
     @GetMapping("/me")
     public UserResponse me(Authentication auth) {
-        return UserResponse.from(users.findByEmailIgnoreCase(auth.getName()).orElseThrow());
+        return UserResponse.from(currentUser(auth));
     }
 
     @PutMapping("/profile")
     @Transactional
     public ResponseEntity<?> updateProfile(@Valid @RequestBody ProfileUpdateRequest req, Authentication auth,
             HttpServletRequest request, HttpServletResponse response) {
-        User user = users.findByEmailIgnoreCase(auth.getName()).orElseThrow();
+        User user = currentUser(auth);
         String email = req.email().trim().toLowerCase();
         if (users.findByEmailIgnoreCase(email).filter(existing -> !existing.getId().equals(user.getId())).isPresent()) {
             return error(HttpStatus.CONFLICT, "Email is already registered");
@@ -158,9 +158,10 @@ public class AuthController {
     @PostMapping("/change-password")
     @Transactional
     public ResponseEntity<?> changePassword(@Valid @RequestBody PasswordChangeRequest req, Authentication auth) {
-        User user = users.findByEmailIgnoreCase(auth.getName()).orElseThrow();
+        User user = currentUser(auth);
         if (!encoder.matches(req.currentPassword(), user.getPassword())) {
-            return error(HttpStatus.UNAUTHORIZED, "Current password is incorrect");
+            // 400, not 401: the session is valid, only the submitted value is wrong.
+            return error(HttpStatus.BAD_REQUEST, "Current password is incorrect");
         }
         if (!req.newPassword().equals(req.confirmPassword())) {
             return error(HttpStatus.BAD_REQUEST, "New passwords do not match");
@@ -204,6 +205,12 @@ public class AuthController {
     /** Errors are rendered by {@link GlobalExceptionHandler} so every endpoint uses the same JSON shape. */
     private static <T> ResponseEntity<T> error(HttpStatus status, String msg) {
         throw new ResponseStatusException(status, msg);
+    }
+
+    private User currentUser(Authentication auth) {
+        // The account may have been removed or renamed in another session: treat as logged out.
+        return users.findByEmailIgnoreCase(auth.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Your session has expired"));
     }
     
 }
