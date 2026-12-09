@@ -19,14 +19,13 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.mail.MailException;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.example.app.dto.ForgotPasswordRequest;
 import com.example.app.dto.LoginRequest;
@@ -202,14 +201,9 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("message", "Password reset successfully"));
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, String>> invalid(MethodArgumentNotValidException ex) {
-        String msg = ex.getBindingResult().getFieldErrors().get(0).getDefaultMessage();
-        return error(HttpStatus.BAD_REQUEST, msg);
-    }
-
-    private ResponseEntity<Map<String, String>> error(HttpStatus status, String msg) {
-        return ResponseEntity.status(status).body(Map.of("error", msg));
+    /** Errors are rendered by {@link GlobalExceptionHandler} so every endpoint uses the same JSON shape. */
+    private static <T> ResponseEntity<T> error(HttpStatus status, String msg) {
+        throw new ResponseStatusException(status, msg);
     }
     
 }

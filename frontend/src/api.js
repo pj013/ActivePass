@@ -14,12 +14,17 @@ export async function api(path, { method = "GET", body } = {}) {
     headers[csrf.headerName] = csrf.token;
   }
 
-  const res = await fetch(BASE + path, {
-    method,
-    headers,
-    credentials: "include", // sends/receives the session cookie
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(BASE + path, {
+      method,
+      headers,
+      credentials: "include", // sends/receives the session cookie
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Cannot reach the ActivePass server. Check your connection and try again.");
+  }
 
   let data = null;
   try { data = await res.json(); } catch { /* empty body */ }

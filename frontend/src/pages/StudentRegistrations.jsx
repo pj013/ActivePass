@@ -86,6 +86,7 @@ export default function StudentRegistrations() {
   };
 
   const cancelRegistration = async (eventId) => {
+    if (!window.confirm("Cancel your registration for this event? Your ticket will stop working.")) return;
     setBusyEventId(eventId);
     setError("");
     setNotice("");
