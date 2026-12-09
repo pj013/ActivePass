@@ -2,6 +2,9 @@ package com.example.app.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -18,11 +21,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.ObjectProvider;
+import org.mockito.ArgumentCaptor;
 import org.springframework.mail.MailSendException;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.example.app.email.EmailDeliveryException;
+import com.example.app.email.EmailMessage;
+import com.example.app.email.EmailSender;
+import com.example.app.email.EmailTemplates;
+import com.example.app.email.QrCodeGenerator;
 import com.example.app.model.PasswordResetToken;
 import com.example.app.model.Role;
 import com.example.app.model.User;
@@ -34,23 +41,51 @@ class PasswordResetServiceTest {
     @Mock private UserRepository users;
     @Mock private PasswordResetTokenRepository tokens;
     @Mock private PasswordEncoder encoder;
-    @Mock private ObjectProvider<JavaMailSender> mailSenders;
+    @Mock private EmailSender emailSender;
 
     private PasswordResetService service;
 
     @BeforeEach
     void setUp() {
-        service = new PasswordResetService(users, tokens, encoder, mailSenders,
-                "smtp.gmail.com", "http://localhost:5173", "no-reply@example.com", 15);
+        service = new PasswordResetService(users, tokens, encoder, emailSender,
+                new EmailTemplates(new QrCodeGenerator(), "http://localhost:5173"),
+                "http://localhost:5173", 15);
     }
 
     @Test
-    void rejectsResetRequestBeforeAccountLookupWhenSmtpHostIsMissing() {
-        service = new PasswordResetService(users, tokens, encoder, mailSenders,
-                " ", "http://localhost:5173", "no-reply@example.com", 15);
+    void rejectsResetRequestBeforeAccountLookupWhenNoEmailProviderIsConfigured() {
+        when(emailSender.isConfigured()).thenReturn(false);
 
         assertThrows(MailSendException.class, () -> service.requestReset("user@example.com"));
-        verifyNoInteractions(users, tokens, mailSenders);
+        verifyNoInteractions(users, tokens);
+    }
+
+    @Test
+    void emailsResetLinkThroughTheConfiguredProvider() {
+        User user = new User("Test User", "user@example.com", "old-hash", Role.STUDENT);
+        when(emailSender.isConfigured()).thenReturn(true);
+        when(users.findByEmailIgnoreCase("user@example.com")).thenReturn(Optional.of(user));
+
+        service.requestReset(" user@example.com ");
+
+        ArgumentCaptor<EmailMessage> sent = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(emailSender).send(sent.capture());
+        assertEquals("user@example.com", sent.getValue().toEmail());
+        assertEquals("Reset your ActivePass password", sent.getValue().subject());
+        assertTrue(sent.getValue().htmlBody().contains("http://localhost:5173/reset-password?token="));
+        assertTrue(sent.getValue().textBody().contains("expires in 15 minutes"));
+        verify(tokens).save(any(PasswordResetToken.class));
+    }
+
+    @Test
+    void reportsProviderFailuresAsMailExceptions() {
+        User user = new User("Test User", "user@example.com", "old-hash", Role.STUDENT);
+        when(emailSender.isConfigured()).thenReturn(true);
+        when(emailSender.name()).thenReturn("Brevo API");
+        when(users.findByEmailIgnoreCase("user@example.com")).thenReturn(Optional.of(user));
+        doThrow(new EmailDeliveryException("HTTP 401", null)).when(emailSender).send(any());
+
+        assertThrows(MailSendException.class, () -> service.requestReset("user@example.com"));
     }
 
     @Test
