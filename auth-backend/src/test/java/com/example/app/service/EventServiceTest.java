@@ -15,6 +15,7 @@ import com.example.app.model.Role;
 import com.example.app.model.EventStatus;
 import com.example.app.model.User;
 import com.example.app.dto.EventRequest;
+import com.example.app.email.NotificationService;
 import com.example.app.repository.EventRegistrationRepository;
 import com.example.app.repository.EventRepository;
 import com.example.app.repository.UserRepository;
@@ -38,6 +39,7 @@ class EventServiceTest {
     @Mock private EventRegistrationRepository registrations;
     @Mock private UserRepository users;
     @Mock private CalendarSyncJobService calendarJobs;
+    @Mock private NotificationService notifications;
     @Mock private Event event;
     @Mock private User student;
     @Mock private User organizer;
@@ -95,6 +97,7 @@ class EventServiceTest {
 
         verify(event).archive();
         verify(calendarJobs).enqueueEventCancellations(4L);
+        verify(notifications).eventCancelled(List.of());
         verify(registrations, never()).delete(any(EventRegistration.class));
     }
 
@@ -131,6 +134,34 @@ class EventServiceTest {
         assertNotNull(response.ticketCode());
         verify(registrations).save(any(EventRegistration.class));
         verify(calendarJobs).enqueueCreate(any(EventRegistration.class));
+        verify(notifications).ticketIssued(any(EventRegistration.class));
+    }
+
+    @Test
+    void emailsTicketForAnExistingRegistration() {
+        when(users.findByEmailIgnoreCase("student@example.com")).thenReturn(Optional.of(student));
+        when(student.getId()).thenReturn(9L);
+        EventRegistration registration = org.mockito.Mockito.mock(EventRegistration.class);
+        when(registrations.findByEvent_IdAndStudent_Id(4L, 9L)).thenReturn(Optional.of(registration));
+
+        service.emailTicket(4L, "student@example.com");
+
+        verify(notifications).ticketIssued(registration);
+    }
+
+    @Test
+    void refusesToEmailTicketThatWasAlreadyUsed() {
+        when(users.findByEmailIgnoreCase("student@example.com")).thenReturn(Optional.of(student));
+        when(student.getId()).thenReturn(9L);
+        EventRegistration registration = org.mockito.Mockito.mock(EventRegistration.class);
+        when(registration.getAttendedAt()).thenReturn(LocalDateTime.now());
+        when(registrations.findByEvent_IdAndStudent_Id(4L, 9L)).thenReturn(Optional.of(registration));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.emailTicket(4L, "student@example.com"));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(notifications, never()).ticketIssued(any());
     }
 
     @Test
@@ -346,6 +377,7 @@ class EventServiceTest {
         service.cancelRegistration(4L, "student@example.com");
 
         verify(calendarJobs).enqueueCancellation(registration);
+        verify(notifications).registrationCancelled(registration);
         verify(registrations).delete(registration);
     }
 

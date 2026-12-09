@@ -132,6 +132,13 @@ public class EventController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.register(eventId, auth.getName()));
     }
 
+    @PostMapping("/student/events/{eventId}/registrations/ticket-email")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<Map<String, String>> emailTicket(@PathVariable Long eventId, Authentication auth) {
+        service.emailTicket(eventId, auth.getName());
+        return ResponseEntity.accepted().body(Map.of("message", "Your ticket is on its way to your email"));
+    }
+
     @DeleteMapping("/student/events/{eventId}/registrations")
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<Void> cancel(@PathVariable Long eventId, Authentication auth) {

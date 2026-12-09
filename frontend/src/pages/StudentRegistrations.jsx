@@ -44,6 +44,7 @@ export default function StudentRegistrations() {
   const [calendarError, setCalendarError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyEventId, setBusyEventId] = useState(null);
+  const [emailingEventId, setEmailingEventId] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -96,6 +97,19 @@ export default function StudentRegistrations() {
       setError(err.message);
     } finally {
       setBusyEventId(null);
+    }
+  };
+  const emailTicket = async (eventId) => {
+    setEmailingEventId(eventId);
+    setError("");
+    setNotice("");
+    try {
+      const result = await api(`/api/student/events/${eventId}/registrations/ticket-email`, { method: "POST" });
+      setNotice(result?.message || "Your ticket is on its way to your email.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setEmailingEventId(null);
     }
   };
   const calendarResult = new URLSearchParams(window.location.search).get("calendar");
@@ -221,6 +235,16 @@ export default function StudentRegistrations() {
                     />
                     <span>Show this ticket at the event</span>
                     <code className="registration-ticket-code">{registration.ticketCode}</code>
+                    {!registration.attendedAt && (
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={() => emailTicket(registration.eventId)}
+                        disabled={emailingEventId === registration.eventId}
+                      >
+                        {emailingEventId === registration.eventId ? "Sending..." : "Email my ticket"}
+                      </button>
+                    )}
                   </div>
                   {registration.attendedAt
                     ? <span className="event-status event-status-approved">Checked in</span>
